@@ -686,6 +686,23 @@ function applyFlightUpdate(target) {
   return target;
 }
 
+function finalUpdate(t){
+if(t.tripFinal20261218)return t;
+const d=t.schedules,c=(time,tag,desc,map="",how="")=>({time,tag,desc,map,how,transport:"도보/차량",pay:"현장/예약 확인",addr:""});
+const rep=(a,re,v)=>{const i=a.findIndex(x=>re.test(x.tag+" "+x.desc));if(i>=0)a[i]={...a[i],...v};else a.push(v);};
+const f=c("20:00","🍽 저녁","삿포로 팩토리 현장 식당 선택","https://sapporofactory.jp/restaurantfood/");
+const l=c("12:45–13:45","🍽 점심","돈카츠 아오키 · 현장 방문","https://maps.google.com/?q=Tonkatsu+Aoki+Otaru");
+const r=c("17:30–19:30","🥩 저녁","REN 와규 코스 · 예약 완료","https://maps.google.com/?q=Wagyu+Restaurant+REN+Sapporo","예약확인서 시간 우선");
+const n=c("18:30–20:00","🥩 저녁","다이진몬 · 12/18 예약 예정","https://maps.google.com/?q=Daimon+Ironai+Otaru");
+const rope=c("16:20–18:00","🚡 텐구야마","로프웨이·야경 카페 · 현장 구매","https://tenguyama.ckk.chuo-bus.co.jp/en/");
+rep(d.day1,/와규 저녁|Wagyu Restaurant REN|게 코스/,f);
+d.day2=[...d.day2.filter(x=>/조식|체크아웃|짐 보관|🚐 이동|🐧 수족관/.test(x.tag)),l,c("13:45–14:45","🍰 카페/산책","카페 또는 산책"),c("15:00–16:00","🏨 체크인·낮잠","Hotel Nord 체크인 · 하은 낮잠"),c("16:00–16:20","🚕 이동","텐구야마 이동"),rope,n,c("20:00–20:40","🌙 운하 야경","오타루 운하 야경","https://maps.google.com/?q=Otaru+Canal"),c("20:40","🏨 숙박","Hotel Nord 복귀")];
+rep(d.day3,/Ishikari|저녁 후보/,r);
+const park=d.day3.find(x=>x.tag.includes("관광"));if(park)park.how="입장권 현장 구매 · 체험 선택";
+const b=d.booking;rep(b,/REN 와규|Wagyu Restaurant REN/,f);rep(b,/오타루 스시|Masazushi 본점/,l);rep(b,/A5 와규|Ishikari/,r);rep(b,/전용차량/,c("준비 완료","🚐 전용차량","오타루 전용차량 준비 완료","","텐구야마 이동 포함 여부 확인"));rep(b,/🐧 수족관/,c("예약완료","🐧 수족관","오타루 아쿠아리움 예약 완료","https://otaru-aq.jp/"));rep(b,/시로이코이비토|Shiroi Koibito/,c("현장 구매","🍫 관광","시로이 코이비토 파크","https://www.shiroikoibitopark.jp/ko/"));b.push(n,rope,c("완료","🛂 입국","Visit Japan Web 완료"));
+const u={charter:{status:"reserved",memo:"차량 준비 완료"},aquarium:{status:"reserved",memo:"예약 완료"},crab:{name:"삿포로 팩토리 저녁 12/19",status:"planned",bookingUrl:f.map,memo:"현장 선택"},otaru_lunch:{name:"돈카츠 아오키",status:"planned",bookingUrl:l.map,memo:"현장 방문"},otaru_dinner:{name:"다이진몬 12/20",status:"planned",bookingUrl:n.map,memo:"예약 예정"},wagyu:{name:"REN 와규 12/21",status:"reserved",bookingUrl:r.map,memo:"예약 완료"},shiroi:{memo:"현장 구매"}};
+for(const x of t.reservations){if(u[x.id]){const paid=x.status==="paid";Object.assign(x,u[x.id]);if(paid)x.status="paid";}}for(const x of t.budget){if(u[x.id]?.name)x.name=u[x.id].name;}t.tripFinal20261218=true;return t;}
+
 function loadStorage() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
@@ -705,6 +722,7 @@ function loadStorage() {
       applyHotelUpdate(migratedState);
       applyRouteUpdate(migratedState);
       applyFlightUpdate(migratedState);
+      finalUpdate(migratedState);
       reconcileActuals(migratedState);
       localStorage.setItem(STORAGE_KEY, JSON.stringify(migratedState));
       return migratedState;
@@ -727,7 +745,8 @@ function loadStorage() {
   }
 }
 
-appState = loadStorage();
+appState = finalUpdate(loadStorage());
+localStorage.setItem(STORAGE_KEY,JSON.stringify(appState));
 state = appState.schedules;
 
 function saveStorage() {
